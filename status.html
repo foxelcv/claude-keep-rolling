@@ -52,7 +52,7 @@ input[type=text],input[type=password],select{font:inherit;padding:7px 9px;border
 
 <section id="key-section" hidden>
 <div class="bar"><h2>Management key</h2></div>
-<p class="notice">Enter the CLIProxyAPI management key. It is kept for this browser tab only.</p>
+<p class="notice">Enter the CLIProxyAPI management key. It is saved in this browser. Signed in to the Management Center with “remember password”, this page uses that key automatically.</p>
 <form class="keybox" id="key-form"><input type="password" id="key-input" autocomplete="off" placeholder="Management key"><button class="small" type="submit">Connect</button></form>
 </section>
 
@@ -91,22 +91,25 @@ function $(id){return document.getElementById(id);}
 function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
 
 // Reuses the key the Management Center remembers, if any. The Center XOR-obfuscates
-// localStorage with a key derived from the host and user agent.
+// localStorage with a key derived from the host (enc::v2, current) or the host and
+// user agent (enc::v1, older releases).
 function centerKey(){
   try{
     var raw=localStorage.getItem("cli-proxy-auth");
     if(!raw)return "";
-    var prefix="enc::v1::";
-    if(raw.indexOf(prefix)===0){
+    var salt="cli-proxy-api-webui::secure-storage|"+location.host,prefix=null;
+    if(raw.indexOf("enc::v2::")===0)prefix="enc::v2::";
+    else if(raw.indexOf("enc::v1::")===0){prefix="enc::v1::";salt+="|"+navigator.userAgent;}
+    if(prefix){
       var data=atob(raw.slice(prefix.length));
-      var mask=new TextEncoder().encode("cli-proxy-api-webui::secure-storage|"+location.host+"|"+navigator.userAgent);
+      var mask=new TextEncoder().encode(salt);
       var bytes=new Uint8Array(data.length);
       for(var i=0;i<data.length;i++)bytes[i]=data.charCodeAt(i)^mask[i%mask.length];
       raw=new TextDecoder().decode(bytes);
     }
     var parsed=JSON.parse(raw);
     var stored=parsed&&parsed.state?parsed.state:parsed;
-    return stored&&typeof stored.managementKey==="string"?stored.managementKey:"";
+    return stored&&typeof stored.managementKey==="string"?stored.managementKey.trim():"";
   }catch(e){return "";}
 }
 
@@ -124,7 +127,7 @@ function api(method,path,body){
 
 function askForKey(message){
   key="";
-  sessionStorage.removeItem(KEY_STORE);
+  localStorage.removeItem(KEY_STORE);
   $("app").hidden=true;
   $("key-section").hidden=false;
   showError(message||"");
@@ -346,12 +349,12 @@ $("key-form").addEventListener("submit",function(ev){
   ev.preventDefault();
   key=$("key-input").value.trim();
   if(!key)return;
-  sessionStorage.setItem(KEY_STORE,key);
+  localStorage.setItem(KEY_STORE,key);
   showError("");
   load();
 });
 
-key=sessionStorage.getItem(KEY_STORE)||centerKey();
+key=localStorage.getItem(KEY_STORE)||centerKey();
 if(key)load();else askForKey("");
 setInterval(function(){if(key&&!document.hidden)load();},15000);
 })();
