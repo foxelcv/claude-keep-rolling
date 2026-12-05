@@ -422,3 +422,53 @@ func TestPluginEnabled(t *testing.T) {
 		t.Fatal("expected a parse error")
 	}
 }
+
+func TestParseSettingsModels(t *testing.T) {
+	legacy, _ := ParseSettings([]byte("model: claude-sonnet-4-6\n"))
+	if len(legacy.Models) != 1 || legacy.Models[0] != "claude-sonnet-4-6" {
+		t.Fatalf("legacy model should become the only choice: %+v", legacy.Models)
+	}
+	multi, _ := ParseSettings([]byte("model: old\nmodels: [\" a \", b, a, \"\"]\nping_disabled: [x, x]\n"))
+	if want := []string{"a", "b"}; len(multi.Models) != 2 || multi.Models[0] != want[0] || multi.Models[1] != want[1] {
+		t.Fatalf("models = %v", multi.Models)
+	}
+	if len(multi.PingDisabled) != 1 || !multi.PingsWhenDisabled("x") {
+		t.Fatalf("ping_disabled = %v", multi.PingDisabled)
+	}
+	def, _ := ParseSettings(nil)
+	if len(def.Models) != 1 || def.Models[0] != DefaultModel {
+		t.Fatalf("default models = %v", def.Models)
+	}
+}
+
+func TestPickModel(t *testing.T) {
+	s := Settings{Models: []string{"a", "b", "c"}}
+	if got := s.PickModel(func(n int) int { return 2 }); got != "c" {
+		t.Fatalf("pick = %q", got)
+	}
+	if got := s.PickModel(func(n int) int { return 9 }); got != "a" {
+		t.Fatalf("out-of-range pick should fall back to first, got %q", got)
+	}
+	if got := (Settings{}).PickModel(nil); got != DefaultModel {
+		t.Fatalf("empty settings pick = %q", got)
+	}
+}
+
+func TestShouldRoll(t *testing.T) {
+	s := Settings{Accounts: []string{"on", "off-opted"}, PingDisabled: []string{"off-opted", "unselected"}}
+	cases := []struct {
+		id       string
+		disabled bool
+		want     bool
+	}{
+		{"on", false, true},
+		{"on", true, false},
+		{"off-opted", true, true},
+		{"unselected", true, false},
+	}
+	for _, c := range cases {
+		if got := s.ShouldRoll(c.id, c.disabled); got != c.want {
+			t.Fatalf("ShouldRoll(%s,%v) = %v", c.id, c.disabled, got)
+		}
+	}
+}

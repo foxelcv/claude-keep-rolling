@@ -8,32 +8,41 @@
 :root{color-scheme:light dark;--bg:#fff;--fg:#1d1f24;--muted:#6b7280;--line:#e5e7eb;--panel:#f9fafb;--accent:#c96442;--accent-fg:#fff;--ok:#15803d;--err:#b91c1c}
 @media (prefers-color-scheme:dark){:root{--bg:#17181c;--fg:#e8e9ed;--muted:#9ca3af;--line:#2c2f36;--panel:#1e2026;--ok:#4ade80;--err:#f87171}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:920px;margin:0 auto;padding:24px 20px 48px}
+body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1180px;margin:0 auto;padding:16px 16px 40px}
 h1{font-size:20px;margin:0}
 h2{font-size:15px;margin:0}
-.sub{color:var(--muted);margin:4px 0 20px}
+.sub{color:var(--muted);margin:2px 0 12px;font-size:12px}
 .head{display:flex;align-items:baseline;gap:10px}
 .version{color:var(--muted);font-size:12px}
-section{border:1px solid var(--line);border-radius:10px;margin-bottom:16px;overflow:hidden}
-.bar{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+section{border:1px solid var(--line);border-radius:8px;margin-bottom:12px;overflow:hidden}
+.bar{display:flex;align-items:center;gap:10px;padding:7px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.count{color:var(--muted);font-size:12px}
 .pill{border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:999px;padding:2px 10px;font:inherit;font-size:12px;cursor:pointer}
 .pill[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
-#accounts,.row{grid-template-columns:auto minmax(0,1.7fr) minmax(0,.9fr) minmax(0,.8fr) minmax(0,.9fr) minmax(0,1.4fr) auto;column-gap:12px}
+#accounts,.row{grid-template-columns:auto minmax(0,2.2fr) minmax(0,1.1fr) minmax(0,.7fr) minmax(0,1fr) minmax(0,1.3fr) auto auto;column-gap:10px}
 #accounts{display:grid}
 #accounts>.empty{grid-column:1/-1}
 /* Rows share the list's columns so labels line up; without subgrid each row sizes its own. */
-.row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;padding:4px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.row:not(.labels):hover{background:var(--panel)}
+.row.off{opacity:.55}
+.cell{overflow:hidden;text-overflow:ellipsis}
+.cell small{color:var(--muted);font-size:11px;margin-left:5px}
 .row:last-child{border-bottom:0}
-.row.labels{color:var(--muted);font-size:12px;padding-top:8px;padding-bottom:8px}
+.row.labels{color:var(--muted);font-size:11px;padding-top:5px;padding-bottom:5px;position:sticky;top:0;background:var(--bg)}
 .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-left:6px}
+.tag{font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-left:5px}
+.tag.keep{color:var(--accent);border-color:var(--accent)}
 .ok{color:var(--ok)}.err{color:var(--err)}.muted{color:var(--muted)}
-.cell small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted);font-size:12px}
-button.small{font:inherit;font-size:12px;padding:3px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
+button.small{font:inherit;font-size:11px;padding:1px 8px;border-radius:5px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
 button.small:disabled{opacity:.5;cursor:default}
-input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}
-.fields{display:grid;gap:12px;padding:14px}
+input[type=checkbox]{width:14px;height:14px;margin:0;accent-color:var(--accent)}
+.keepbox{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);cursor:pointer}
+.fields{display:grid;gap:10px;padding:10px 12px}
+.models{display:flex;flex-wrap:wrap;gap:4px 14px}
+.models label{display:flex;align-items:center;gap:5px;cursor:pointer}
+.models .na{color:var(--muted)}
 label.field{display:grid;gap:4px}
 label.field span{font-size:12px;color:var(--muted)}
 input[type=text],input[type=password],select{font:inherit;padding:7px 9px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg);width:100%}
@@ -42,13 +51,13 @@ input[type=text],input[type=password],select{font:inherit;padding:7px 9px;border
 .keybox{display:flex;gap:8px;padding:14px}
 .keybox input{flex:1}
 #saved{margin-left:auto;font-size:12px;color:var(--muted)}
-@media (max-width:720px){#accounts,.row{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto}.row{grid-template-columns:subgrid}.row .cell.wide,.row.labels{display:none}}
+@media (max-width:760px){#accounts,.row{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto auto}.row{grid-template-columns:subgrid}.row .cell.wide,.row.labels{display:none}}
 </style>
 </head>
 <body>
 <main>
 <div class="head"><h1>Claude Keep Rolling</h1><span class="version" id="version"></span></div>
-<p class="sub">Pings each selected Claude account right after its five-hour window resets, so a new window is always running. Accounts without a five-hour limit, or whose weekly limit is used up, wait for the weekly reset instead.</p>
+<p class="sub">Pings each selected Claude account right after its five-hour window resets, with one model picked at random per ping from the models you check. Accounts disabled in CLIProxyAPI are skipped unless “keep while disabled” is on for them.</p>
 
 <section id="key-section" hidden>
 <div class="bar"><h2>Management key</h2></div>
@@ -58,14 +67,14 @@ input[type=text],input[type=password],select{font:inherit;padding:7px 9px;border
 
 <div id="app" hidden>
 <section>
-<div class="bar"><h2>Accounts</h2><button class="pill" id="select-all" type="button" aria-pressed="false">Select all</button><span id="saved"></span></div>
+<div class="bar"><h2>Accounts</h2><span class="count" id="count"></span><button class="pill" id="select-all" type="button" aria-pressed="false">Select all</button><span id="saved"></span></div>
 <div id="accounts"></div>
 </section>
 
 <section>
 <div class="bar"><h2>Settings</h2></div>
 <div class="fields">
-<label class="field"><span>Model</span><select id="model"></select></label>
+<div class="field"><span class="muted" style="font-size:12px">Models (each ping picks one at random)</span><div class="models" id="models"></div></div>
 <label class="field"><span>Prompt</span><input type="text" id="prompt"></label>
 </div>
 </section>
@@ -160,6 +169,8 @@ function load(){
     var defaults=state.defaults;
     if(!saving&&started===saves)settings={
       model:(config.model||"").trim()||defaults.model,
+      models:cleanModels(config.models,(config.model||"").trim()||defaults.model),
+      ping_disabled:Array.isArray(config.ping_disabled)?config.ping_disabled:[],
       prompt:(config.prompt||"").trim()?config.prompt:defaults.prompt,
       select_all:typeof config.select_all==="boolean"?config.select_all:defaults.select_all,
       accounts:Array.isArray(config.accounts)?config.accounts:[]
@@ -174,6 +185,13 @@ function load(){
 }
 
 function selected(id){return settings.select_all||settings.accounts.indexOf(id)>=0;}
+function keepDisabled(id){return settings.ping_disabled.indexOf(id)>=0;}
+function rolls(acc){return selected(acc.id)&&(!acc.disabled||keepDisabled(acc.id));}
+function cleanModels(list,fallback){
+  var out=[];
+  (Array.isArray(list)?list:[]).forEach(function(m){m=String(m||"").trim();if(m&&out.indexOf(m)<0)out.push(m);});
+  return out.length?out:[fallback];
+}
 
 function render(){
   var now=Date.parse(state.now)||Date.now();
@@ -181,7 +199,7 @@ function render(){
   var pill=$("select-all");
   pill.setAttribute("aria-pressed",settings.select_all?"true":"false");
   pill.title=settings.select_all?"Every account is selected, including ones added later. Click to clear.":"Select every account, including ones added later.";
-  if(document.activeElement!==$("model"))renderModels();
+  renderModels();
   if(document.activeElement!==$("prompt"))$("prompt").value=settings.prompt;
 
   var list=$("accounts");
@@ -191,24 +209,27 @@ function render(){
     return;
   }
   var labels=el("div","row labels");
-  ["","Account","Last ping","Window resets","Weekly","Next",""].forEach(function(t,i){labels.appendChild(el("span",i>1&&i<6?"cell wide":"cell",t));});
+  ["","Account","Last ping","5h reset","Weekly","Next","",""].forEach(function(t,i){labels.appendChild(el("span",i>1&&i<5?"cell wide":"cell",t));});
   list.appendChild(labels);
+  var rolling=state.accounts.filter(rolls).length;
+  $("count").textContent=rolling+" / "+state.accounts.length+" rolling";
   state.accounts.forEach(function(acc){
-    var row=el("div","row");
-    var box=el("input");box.type="checkbox";box.checked=selected(acc.id);box.disabled=acc.disabled;
+    var row=el("div",rolls(acc)?"row":"row off");
+    var box=el("input");box.type="checkbox";box.checked=selected(acc.id);
     box.setAttribute("aria-label","Keep "+acc.name+" rolling");
     box.addEventListener("change",function(){toggle(acc.id,box.checked);});
     row.appendChild(box);
 
-    var name=el("div","name",acc.name);
-    if(acc.disabled)name.appendChild(el("span","tag","Disabled"));
+    var name=el("div","name",acc.name);name.title=acc.id;
+    if(acc.disabled)name.appendChild(el("span",keepDisabled(acc.id)?"tag keep":"tag",keepDisabled(acc.id)?"Disabled · kept":"Disabled"));
     row.appendChild(name);
 
     var last=el("div","cell wide");
     if(acc.pinging){last.textContent="Pinging...";}
     else if(acc.last_ping_at){
       last.appendChild(el("span",acc.last_ok?"ok":"err",(acc.last_ok?"OK ":"Failed ")+rel(acc.last_ping_at,now)));
-      if(acc.last_error){var why=el("small","",acc.last_error);last.title=acc.last_error;last.appendChild(why);}
+      if(acc.last_model)last.appendChild(el("small","",modelName(acc.last_model).replace(/^Claude /,"")));
+      last.title=abs(acc.last_ping_at)+(acc.last_model?" · "+acc.last_model:"")+(acc.last_error?"\n"+acc.last_error:"");
     }else last.appendChild(el("span","muted","Never"));
     row.appendChild(last);
 
@@ -225,23 +246,29 @@ function render(){
       if(used<1)pct=Math.min(pct,99);
       weekly.appendChild(el("span",used>=1?"err":"",pct+"% used"));
     }else weekly.appendChild(el("span","muted","Unknown"));
-    if(acc.weekly_reset_at){weekly.appendChild(el("small","","Resets "+rel(acc.weekly_reset_at,now)));weekly.title="Weekly limit resets "+abs(acc.weekly_reset_at);}
+    if(acc.weekly_reset_at){weekly.appendChild(el("small","",rel(acc.weekly_reset_at,now)));weekly.title="Weekly limit resets "+abs(acc.weekly_reset_at);}
     row.appendChild(weekly);
 
     var next=el("div","cell");
-    if(acc.disabled||!selected(acc.id))next.appendChild(el("span","muted","Not rolling"));
+    if(!rolls(acc))next.appendChild(el("span","muted",selected(acc.id)?"Disabled, not kept":"Not rolling"));
     else if(!acc.next_ping_at)next.appendChild(el("span","muted","Soon"));
     else{
       var when=rel(acc.next_ping_at,now);
       next.title=abs(acc.next_ping_at);
       if(!acc.mode)next.textContent=(acc.last_ping_at&&!acc.last_ok?"Retrying ":"Next ping ")+when;
-      else if(acc.mode==="no_five_hour")next.textContent="No 5-hour limit, re-checks "+when;
-      else if(acc.mode==="weekly_reached")next.textContent="Weekly limit reached, resumes "+when;
-      else{next.textContent="Rolling";next.appendChild(el("small","","Next ping "+when));}
+      else if(acc.mode==="no_five_hour")next.textContent="No 5h limit, re-check "+when;
+      else if(acc.mode==="weekly_reached")next.textContent="Weekly used up, resumes "+when;
+      else{next.appendChild(el("span","ok","Rolling"));next.appendChild(el("small","",when));}
     }
     row.appendChild(next);
 
-    var btn=el("button","small","Ping now");btn.type="button";btn.disabled=acc.disabled||acc.pinging;
+    var keep=el("label","keepbox");keep.title="Keep rolling this account even while it is disabled in CLIProxyAPI";
+    var kb=el("input");kb.type="checkbox";kb.checked=keepDisabled(acc.id);
+    kb.addEventListener("change",function(){toggleKeep(acc.id,kb.checked);});
+    keep.appendChild(kb);keep.appendChild(document.createTextNode("keep while disabled"));
+    row.appendChild(keep);
+
+    var btn=el("button","small","Ping");btn.type="button";btn.disabled=(acc.disabled&&!keepDisabled(acc.id))||acc.pinging;
     btn.addEventListener("click",function(){pingNow(acc.id,btn);});
     row.appendChild(btn);
     list.appendChild(row);
@@ -269,6 +296,12 @@ function toggle(id,on){
   var next=settings.accounts.filter(function(x){return x!==id;});
   if(on)next.push(id);
   save({select_all:false,accounts:next});
+}
+
+function toggleKeep(id,on){
+  var next=settings.ping_disabled.filter(function(x){return x!==id;});
+  if(on)next.push(id);
+  save({ping_disabled:next});
 }
 
 function pingNow(id,btn){
@@ -327,23 +360,31 @@ function compareModels(a,b){
 }
 
 function renderModels(){
-  var select=$("model");
+  var box=$("models");
   var ids=models.slice();
-  if(ids.indexOf(settings.model)<0)ids.unshift(settings.model);
-  select.replaceChildren();
+  settings.models.forEach(function(m){if(ids.indexOf(m)<0)ids.unshift(m);});
+  box.replaceChildren();
   ids.forEach(function(id){
-    var name=modelName(id);
-    if(models.length&&models.indexOf(id)<0)name+=" (not available)";
-    var o=el("option","",name);o.value=id;o.title=id;
-    select.appendChild(o);
+    var lab=el("label");lab.title=id;
+    var cb=el("input");cb.type="checkbox";cb.checked=settings.models.indexOf(id)>=0;
+    cb.addEventListener("change",function(){
+      var next=settings.models.filter(function(x){return x!==id;});
+      if(cb.checked)next.push(id);
+      if(!next.length){cb.checked=true;showError("Keep at least one model checked.");return;}
+      showError("");
+      save({models:next});
+    });
+    lab.appendChild(cb);
+    var text=modelName(id);
+    if(models.length&&models.indexOf(id)<0){text+=" (not available)";lab.className="na";}
+    lab.appendChild(document.createTextNode(text));
+    box.appendChild(lab);
   });
-  select.value=settings.model;
 }
 
 $("select-all").addEventListener("click",function(){
   save(settings.select_all?{select_all:false,accounts:[]}:{select_all:true,accounts:[]});
 });
-$("model").addEventListener("change",function(){if(this.value!==settings.model)save({model:this.value});});
 $("prompt").addEventListener("change",function(){var v=this.value.trim()?this.value:state.defaults.prompt;this.value=v;if(v!==settings.prompt)save({prompt:v});});
 $("key-form").addEventListener("submit",function(ev){
   ev.preventDefault();

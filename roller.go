@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -33,12 +35,18 @@ type accountState struct {
 	LastOK     bool
 	LastStatus int
 	LastError  string
+	LastModel  string
 	// Limits and Mode come from the last successful ping.
 	Limits     rolling.Limits
 	Mode       rolling.Mode
 	NextPingAt time.Time
-	Pinging    bool
+	// Pinging is runtime-only and never persisted.
+	Pinging bool `json:"-"`
 }
+
+// stateFileName holds the ping schedule so a host restart or plugin reload does not
+// re-ping every account inside a window that is already running.
+const stateFileName = "claude-keep-rolling-state.json"
 
 type roller struct {
 	mu          sync.Mutex
@@ -50,6 +58,9 @@ type roller struct {
 	background sync.WaitGroup
 	// configWarned records that an unreadable host config was already logged.
 	configWarned bool
+	// loaded records that the persisted schedule was read; statePath overrides its location in tests.
+	loaded    bool
+	statePath string
 }
 
 func newRoller() *roller {
@@ -81,6 +92,7 @@ func (r *roller) start() {
 	if r.stopCh != nil {
 		return
 	}
+	r.loadStateLocked()
 	stop := make(chan struct{})
 	r.stopCh = stop
 	r.background.Add(1)
@@ -185,7 +197,7 @@ func (r *roller) claimDue(accounts []pluginapi.HostAuthFileEntry, settings rolli
 	var due []pluginapi.HostAuthFileEntry
 	for _, account := range accounts {
 		present[account.ID] = true
-		if account.Disabled || !settings.Selected(account.ID) {
+		if !settings.ShouldRoll(account.ID, account.Disabled) {
 			continue
 		}
 		state := r.stateLocked(account.ID)
@@ -195,9 +207,13 @@ func (r *roller) claimDue(accounts []pluginapi.HostAuthFileEntry, settings rolli
 		state.Pinging = true
 		due = append(due, account)
 	}
-	for id := range r.states {
-		if !present[id] {
-			delete(r.states, id)
+	// An empty list right after start usually means the host has not loaded auths yet,
+	// so keep the schedule instead of forgetting every account.
+	if len(accounts) > 0 {
+		for id := range r.states {
+			if !present[id] {
+				delete(r.states, id)
+			}
 		}
 	}
 	return due
@@ -244,7 +260,8 @@ func (r *roller) stateLocked(accountID string) *accountState {
 // The caller must have claimed the account.
 func (r *roller) ping(account pluginapi.HostAuthFileEntry, settings rolling.Settings, manual bool) {
 	at := time.Now()
-	limits, status, err := sendPing(account.ID, settings)
+	model := settings.PickModel(rand.IntN)
+	limits, status, err := sendPing(account.ID, model, settings.Prompt)
 	outcome := rolling.Outcome{At: at, OK: err == nil, Limits: limits, Manual: manual}
 	if err != nil {
 		outcome.CooldownUntil = cooldownUntil(account.ID)
@@ -260,6 +277,7 @@ func (r *roller) ping(account pluginapi.HostAuthFileEntry, settings rolling.Sett
 	state.LastOK = err == nil
 	state.LastStatus = status
 	state.LastError = ""
+	state.LastModel = model
 	if err != nil {
 		state.LastError = err.Error()
 	} else {
@@ -267,9 +285,13 @@ func (r *roller) ping(account pluginapi.HostAuthFileEntry, settings rolling.Sett
 		state.Mode = limits.Mode()
 	}
 	state.NextPingAt = next
+	r.saveStateLocked()
 	r.mu.Unlock()
 
-	fields := map[string]any{"account": accountName(account), "next_ping": next.Format(time.RFC3339)}
+	fields := map[string]any{"account": accountName(account), "model": model, "next_ping": next.Format(time.RFC3339)}
+	if account.Disabled {
+		fields["cpa_disabled"] = true
+	}
 	if err != nil {
 		fields["error"] = err.Error()
 		hostLog("warn", "Claude keep-rolling ping failed", fields)
@@ -315,11 +337,11 @@ type claudeRequest struct {
 // The host returns a failed reply as an error without its headers. No tools are declared,
 // so the model can only answer with text. No host callback ID is passed, so a
 // manual ping is not cancelled when its browser request goes away.
-func sendPing(accountID string, settings rolling.Settings) (rolling.Limits, int, error) {
+func sendPing(accountID, model, prompt string) (rolling.Limits, int, error) {
 	body, err := json.Marshal(claudeRequest{
-		Model:     settings.Model,
+		Model:     model,
 		MaxTokens: pingMaxTokens,
-		Messages:  []claudeMessage{{Role: "user", Content: settings.Prompt}},
+		Messages:  []claudeMessage{{Role: "user", Content: prompt}},
 	})
 	if err != nil {
 		return rolling.Limits{}, 0, err
@@ -327,7 +349,7 @@ func sendPing(accountID string, settings rolling.Settings) (rolling.Limits, int,
 	raw, err := callHost(pluginabi.MethodHostModelExecute, pluginapi.HostModelExecutionRequest{
 		EntryProtocol:  "claude",
 		ExitProtocol:   "claude",
-		Model:          settings.Model,
+		Model:          model,
 		Body:           body,
 		ForcedProvider: "claude",
 		AuthID:         accountID,
@@ -406,4 +428,58 @@ func truncate(value string, limit int) string {
 		limit--
 	}
 	return value[:limit] + "..."
+}
+
+// stateFile returns where the schedule is persisted: the host's plugins directory next to
+// its config file when present, otherwise the config file's directory.
+func (r *roller) stateFile() string {
+	if r.statePath != "" {
+		return r.statePath
+	}
+	workDir, _ := os.Getwd()
+	dir := filepath.Dir(rolling.HostConfigPath(os.Args, workDir))
+	if info, err := os.Stat(filepath.Join(dir, "plugins")); err == nil && info.IsDir() {
+		dir = filepath.Join(dir, "plugins")
+	}
+	return filepath.Join(dir, stateFileName)
+}
+
+// loadStateLocked reads the persisted schedule once per process. A missing or unreadable
+// file starts empty, which pings every account once, as before.
+func (r *roller) loadStateLocked() {
+	if r.loaded {
+		return
+	}
+	r.loaded = true
+	raw, err := os.ReadFile(r.stateFile())
+	if err != nil {
+		return
+	}
+	var saved map[string]*accountState
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		return
+	}
+	for id, state := range saved {
+		if state == nil || r.states[id] != nil {
+			continue
+		}
+		state.Pinging = false
+		r.states[id] = state
+	}
+}
+
+// saveStateLocked writes the schedule atomically. Failures are logged and otherwise ignored.
+func (r *roller) saveStateLocked() {
+	raw, err := json.MarshalIndent(r.states, "", "  ")
+	if err != nil {
+		return
+	}
+	path := r.stateFile()
+	tmp := path + ".tmp"
+	if err = os.WriteFile(tmp, raw, 0o600); err == nil {
+		err = os.Rename(tmp, path)
+	}
+	if err != nil {
+		go hostLog("warn", "saving the keep-rolling schedule failed", map[string]any{"path": path, "error": err.Error()})
+	}
 }

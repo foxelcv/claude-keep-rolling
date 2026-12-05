@@ -41,10 +41,16 @@ const (
 
 // Settings is the plugin's block under plugins.configs.claude-keep-rolling.
 type Settings struct {
-	Model     string   `yaml:"model" json:"model"`
+	// Model is the legacy single-model setting. It is used only when Models is empty.
+	Model string `yaml:"model" json:"model"`
+	// Models are the models a ping may use. Each ping picks one at random, per account.
+	Models    []string `yaml:"models" json:"models"`
 	Prompt    string   `yaml:"prompt" json:"prompt"`
 	SelectAll bool     `yaml:"select_all" json:"select_all"`
 	Accounts  []string `yaml:"accounts" json:"accounts"`
+	// PingDisabled lists accounts that keep rolling even while disabled in CLIProxyAPI,
+	// so traffic can be pinned to one account without letting the others' windows lapse.
+	PingDisabled []string `yaml:"ping_disabled" json:"ping_disabled"`
 }
 
 // ParseSettings reads the plugin config YAML. Missing or blank fields take defaults,
@@ -55,9 +61,18 @@ func ParseSettings(raw []byte) (Settings, error) {
 		return Settings{}, err
 	}
 	settings.Model = strings.TrimSpace(settings.Model)
-	if settings.Model == "" {
-		settings.Model = DefaultModel
+	settings.Models = cleanList(settings.Models)
+	if len(settings.Models) == 0 {
+		if settings.Model != "" {
+			settings.Models = []string{settings.Model}
+		} else {
+			settings.Models = []string{DefaultModel}
+		}
 	}
+	if settings.Model == "" {
+		settings.Model = settings.Models[0]
+	}
+	settings.PingDisabled = cleanList(settings.PingDisabled)
 	if strings.TrimSpace(settings.Prompt) == "" {
 		settings.Prompt = DefaultPrompt
 	}
@@ -70,6 +85,52 @@ func ParseSettings(raw []byte) (Settings, error) {
 // Selected reports whether the account should be kept rolling.
 func (s Settings) Selected(accountID string) bool {
 	return s.SelectAll || slices.Contains(s.Accounts, accountID)
+}
+
+// PingsWhenDisabled reports whether the account keeps rolling while disabled in CLIProxyAPI.
+func (s Settings) PingsWhenDisabled(accountID string) bool {
+	return slices.Contains(s.PingDisabled, accountID)
+}
+
+// ShouldRoll reports whether an account is pinged on schedule: it must be selected, and a
+// CLIProxyAPI-disabled account must also be opted in with PingDisabled.
+func (s Settings) ShouldRoll(accountID string, disabled bool) bool {
+	if !s.Selected(accountID) {
+		return false
+	}
+	return !disabled || s.PingsWhenDisabled(accountID)
+}
+
+// PickModel returns one of the configured models. pick receives the model count and
+// returns an index; callers pass a random source so accounts spread across models.
+func (s Settings) PickModel(pick func(n int) int) string {
+	switch len(s.Models) {
+	case 0:
+		if s.Model != "" {
+			return s.Model
+		}
+		return DefaultModel
+	case 1:
+		return s.Models[0]
+	}
+	i := pick(len(s.Models))
+	if i < 0 || i >= len(s.Models) {
+		i = 0
+	}
+	return s.Models[i]
+}
+
+// cleanList trims entries and drops blanks and duplicates, keeping order.
+func cleanList(items []string) []string {
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		item = strings.TrimSpace(item)
+		if item == "" || slices.Contains(out, item) {
+			continue
+		}
+		out = append(out, item)
+	}
+	return out
 }
 
 // HostConfigPath returns the CLIProxyAPI config file path the way the host resolves it:

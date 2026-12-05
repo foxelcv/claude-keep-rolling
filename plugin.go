@@ -116,10 +116,12 @@ func pluginRegistration() registration {
 			Author:           "265866",
 			GitHubRepository: repository,
 			ConfigFields: []pluginapi.ConfigField{
-				{Name: "model", Type: pluginapi.ConfigFieldTypeString, Description: "Model used for each ping. Defaults to " + rolling.DefaultModel + "."},
+				{Name: "model", Type: pluginapi.ConfigFieldTypeString, Description: "Legacy single model, used only when models is empty. Defaults to " + rolling.DefaultModel + "."},
+				{Name: "models", Type: pluginapi.ConfigFieldTypeArray, Description: "Models a ping may use. Each ping picks one at random, per account."},
 				{Name: "prompt", Type: pluginapi.ConfigFieldTypeString, Description: "Message sent with each ping. Defaults to " + rolling.DefaultPrompt + "."},
 				{Name: "select_all", Type: pluginapi.ConfigFieldTypeBoolean, Description: "Keep every Claude account rolling, including accounts added later. Defaults to true."},
 				{Name: "accounts", Type: pluginapi.ConfigFieldTypeArray, Description: "Account IDs to keep rolling when select_all is false."},
+				{Name: "ping_disabled", Type: pluginapi.ConfigFieldTypeArray, Description: "Selected account IDs that keep rolling even while disabled in CLIProxyAPI."},
 			},
 		},
 	}
@@ -145,10 +147,15 @@ func handleManagement(req managementRequest) managementResponse {
 }
 
 type accountView struct {
-	ID         string     `json:"id"`
-	Name       string     `json:"name"`
-	Disabled   bool       `json:"disabled"`
-	Selected   bool       `json:"selected"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Disabled bool   `json:"disabled"`
+	Selected bool   `json:"selected"`
+	// PingDisabled reports the per-account opt-in to keep rolling while disabled in CLIProxyAPI.
+	PingDisabled bool `json:"ping_disabled"`
+	// Rolling reports whether scheduled pings run for the account right now.
+	Rolling    bool       `json:"rolling"`
+	LastModel  string     `json:"last_model,omitempty"`
 	Pinging    bool       `json:"pinging"`
 	LastPingAt *time.Time `json:"last_ping_at,omitempty"`
 	LastOK     bool       `json:"last_ok"`
@@ -187,6 +194,9 @@ func buildState(now time.Time) stateView {
 			Name:     accountName(account),
 			Disabled: account.Disabled,
 			Selected: settings.Selected(account.ID),
+
+			PingDisabled: settings.PingsWhenDisabled(account.ID),
+			Rolling:      settings.ShouldRoll(account.ID, account.Disabled),
 		}
 		if state, ok := keeper.snapshot(account.ID); ok {
 			item.Pinging = state.Pinging
@@ -194,6 +204,7 @@ func buildState(now time.Time) stateView {
 			item.LastOK = state.LastOK
 			item.LastStatus = state.LastStatus
 			item.LastError = state.LastError
+			item.LastModel = state.LastModel
 			item.ResetAt = timeOrNil(state.Limits.FiveHourReset)
 			item.Mode = state.Mode
 			item.WeeklyResetAt = timeOrNil(state.Limits.WeeklyReset)
@@ -220,13 +231,13 @@ func handlePing(req managementRequest) managementResponse {
 		if account.ID != body.ID {
 			continue
 		}
-		if account.Disabled {
-			return jsonResponse(http.StatusConflict, map[string]string{"error": "account is disabled"})
+		settings, _ := keeper.currentSettings()
+		if account.Disabled && !settings.PingsWhenDisabled(account.ID) {
+			return jsonResponse(http.StatusConflict, map[string]string{"error": "account is disabled in CLIProxyAPI; turn on keep rolling while disabled first"})
 		}
 		if !keeper.claim(account.ID) {
 			return jsonResponse(http.StatusConflict, map[string]string{"error": "a ping is already running for this account"})
 		}
-		settings, _ := keeper.currentSettings()
 		keeper.ping(account, settings, true)
 		return jsonResponse(http.StatusOK, buildState(time.Now()))
 	}
