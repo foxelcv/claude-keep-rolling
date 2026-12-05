@@ -9,7 +9,7 @@
 @media (prefers-color-scheme:dark){:root{--bg:#17181c;--fg:#e8e9ed;--muted:#9ca3af;--line:#2c2f36;--panel:#1e2026;--ok:#4ade80;--err:#f87171}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:1180px;margin:0 auto;padding:16px 16px 40px}
+main{width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 40px}
 h1{font-size:20px;margin:0}
 h2{font-size:15px;margin:0}
 .sub{color:var(--muted);margin:2px 0 12px;font-size:12px}
@@ -20,11 +20,12 @@ section{border:1px solid var(--line);border-radius:8px;margin-bottom:12px;overfl
 .count{color:var(--muted);font-size:12px}
 .pill{border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:999px;padding:2px 10px;font:inherit;font-size:12px;cursor:pointer}
 .pill[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
-#accounts,.row{grid-template-columns:auto minmax(0,2.2fr) minmax(0,1.1fr) minmax(0,.7fr) minmax(0,1fr) minmax(0,1.3fr) auto auto;column-gap:10px}
+/* Fixed column widths: re-renders, a translator extension or longer labels can never resize or push the layout. */
+#accounts,.row{grid-template-columns:16px minmax(0,1fr) 170px 96px 130px 170px 150px 70px;column-gap:10px}
 #accounts{display:grid}
 #accounts>.empty{grid-column:1/-1}
 /* Rows share the list's columns so labels line up; without subgrid each row sizes its own. */
-.row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;padding:4px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;height:28px;padding:0 12px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden}
 .row:not(.labels):hover{background:var(--panel)}
 .row.off{opacity:.55}
 .cell{overflow:hidden;text-overflow:ellipsis}
@@ -35,10 +36,10 @@ section{border:1px solid var(--line);border-radius:8px;margin-bottom:12px;overfl
 .tag{font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-left:5px}
 .tag.keep{color:var(--accent);border-color:var(--accent)}
 .ok{color:var(--ok)}.err{color:var(--err)}.muted{color:var(--muted)}
-button.small{font:inherit;font-size:11px;padding:1px 8px;border-radius:5px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
+button.small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font:inherit;font-size:11px;padding:1px 8px;border-radius:5px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
 button.small:disabled{opacity:.5;cursor:default}
 input[type=checkbox]{width:14px;height:14px;margin:0;accent-color:var(--accent)}
-.keepbox{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);cursor:pointer}
+.keepbox{display:flex;overflow:hidden;white-space:nowrap;align-items:center;gap:4px;font-size:11px;color:var(--muted);cursor:pointer}
 .fields{display:grid;gap:10px;padding:10px 12px}
 .models{display:flex;flex-wrap:wrap;gap:4px 14px}
 .models label{display:flex;align-items:center;gap:5px;cursor:pointer}
@@ -51,7 +52,7 @@ input[type=text],input[type=password],select{font:inherit;padding:7px 9px;border
 .keybox{display:flex;gap:8px;padding:14px}
 .keybox input{flex:1}
 #saved{margin-left:auto;font-size:12px;color:var(--muted)}
-@media (max-width:760px){#accounts,.row{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto auto}.row{grid-template-columns:subgrid}.row .cell.wide,.row.labels{display:none}}
+@media (max-width:760px){#accounts,.row{grid-template-columns:16px minmax(0,1fr) 150px 120px 64px}.row{grid-template-columns:subgrid}.row .cell.wide,.row.labels{display:none}}
 </style>
 </head>
 <body>
@@ -67,7 +68,7 @@ input[type=text],input[type=password],select{font:inherit;padding:7px 9px;border
 
 <div id="app" hidden>
 <section>
-<div class="bar"><h2>Accounts</h2><span class="count" id="count"></span><button class="pill" id="select-all" type="button" aria-pressed="false">Select all</button><span id="saved"></span></div>
+<div class="bar"><h2>Accounts</h2><span class="count" id="count"></span><button class="pill" id="select-enabled" type="button" aria-pressed="false">Enabled only</button><button class="pill" id="select-all" type="button" aria-pressed="false">Select all</button><span id="saved"></span></div>
 <div id="accounts"></div>
 </section>
 
@@ -199,6 +200,11 @@ function render(){
   var pill=$("select-all");
   pill.setAttribute("aria-pressed",settings.select_all?"true":"false");
   pill.title=settings.select_all?"Every account is selected, including ones added later. Click to clear.":"Select every account, including ones added later.";
+  var enabledIds=state.accounts.filter(function(a){return !a.disabled;}).map(function(a){return a.id;});
+  var onlyEnabled=!settings.select_all&&enabledIds.length>0&&settings.accounts.length===enabledIds.length&&enabledIds.every(function(id){return settings.accounts.indexOf(id)>=0;});
+  var pe=$("select-enabled");
+  pe.setAttribute("aria-pressed",onlyEnabled?"true":"false");
+  pe.title="Select only the accounts that are enabled in CLIProxyAPI right now ("+enabledIds.length+"). Accounts added or enabled later are not picked up automatically.";
   renderModels();
   if(document.activeElement!==$("prompt"))$("prompt").value=settings.prompt;
 
@@ -382,6 +388,12 @@ function renderModels(){
   });
 }
 
+$("select-enabled").addEventListener("click",function(){
+  var ids=state.accounts.filter(function(a){return !a.disabled;}).map(function(a){return a.id;});
+  if(!ids.length){showError("No account is enabled in CLIProxyAPI right now.");return;}
+  showError("");
+  save({select_all:false,accounts:ids});
+});
 $("select-all").addEventListener("click",function(){
   save(settings.select_all?{select_all:false,accounts:[]}:{select_all:true,accounts:[]});
 });
