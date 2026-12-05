@@ -484,6 +484,11 @@ func (r *roller) loadStateLocked() {
 			continue
 		}
 		state.Pinging = false
+		// Show a known used-up weekly limit as waiting for its reset right away.
+		if weekly, ok := rolling.WeeklyWait(state.Limits, time.Now()); ok && state.NextPingAt.Before(weekly) {
+			state.NextPingAt = weekly
+			state.Mode = rolling.ModeWeeklyReached
+		}
 		r.states[id] = state
 	}
 }
