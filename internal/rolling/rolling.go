@@ -27,6 +27,9 @@ const (
 	// RetryAfterFailure is the wait before retrying a failed ping. Failed replies
 	// reach plugins without headers, so the real reset time is unknown.
 	RetryAfterFailure = 15 * time.Minute
+	// MaxFailureBackoff caps the doubling wait after repeated failed pings, so a
+	// broken or exhausted account costs at most about one request per window.
+	MaxFailureBackoff = 5 * time.Hour
 	// SkewTolerance and SkewRetry handle a reset reported at or shortly before the ping time.
 	SkewTolerance = 10 * time.Minute
 	SkewRetry     = 2 * time.Minute
@@ -286,6 +289,32 @@ type Outcome struct {
 	Manual    bool
 	Scheduled time.Time
 	Mode      Mode
+	// Known are the limits from the account's last successful ping, and Failures
+	// the number of failed pings in a row including this one.
+	Known    Limits
+	Failures int
+}
+
+// WeeklyWait reports when an account whose weekly limit is known to be used up
+// may be pinged again: just after the weekly reset. It is false when the limit
+// is not used up or the reset already passed or is unknown.
+func WeeklyWait(l Limits, now time.Time) (time.Time, bool) {
+	if !l.WeeklyReached() || l.WeeklyReset.IsZero() || !l.WeeklyReset.After(now) || l.WeeklyReset.Sub(now) > weeklyMaxAhead {
+		return time.Time{}, false
+	}
+	return l.WeeklyReset.Add(ResetBuffer), true
+}
+
+// FailureBackoff doubles the retry wait for each failed ping in a row, up to MaxFailureBackoff.
+func FailureBackoff(failures int) time.Duration {
+	wait := RetryAfterFailure
+	for i := 1; i < failures && wait < MaxFailureBackoff; i++ {
+		wait *= 2
+	}
+	if wait > MaxFailureBackoff {
+		wait = MaxFailureBackoff
+	}
+	return wait
 }
 
 // NextPing returns when the account should be pinged again. A failed manual
@@ -293,7 +322,11 @@ type Outcome struct {
 // for its weekly reset, it does not bring that ping forward either.
 func NextPing(o Outcome) time.Time {
 	if !o.OK {
-		next := o.At.Add(RetryAfterFailure)
+		// A used-up weekly limit fails every ping until it resets, so wait for it.
+		if weekly, ok := WeeklyWait(o.Known, o.At); ok {
+			return weekly
+		}
+		next := o.At.Add(FailureBackoff(o.Failures))
 		if cooled := o.CooldownUntil.Add(ResetBuffer); !o.CooldownUntil.IsZero() && cooled.After(next) {
 			next = cooled
 		}

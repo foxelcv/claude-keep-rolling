@@ -40,6 +40,8 @@ type accountState struct {
 	Limits     rolling.Limits
 	Mode       rolling.Mode
 	NextPingAt time.Time
+	// Failures counts failed pings in a row; it resets on success.
+	Failures int `json:",omitempty"`
 	// Pinging is runtime-only and never persisted.
 	Pinging bool `json:"-"`
 }
@@ -204,6 +206,14 @@ func (r *roller) claimDue(accounts []pluginapi.HostAuthFileEntry, settings rolli
 		if state.Pinging || now.Before(state.NextPingAt) {
 			continue
 		}
+		// Known used-up weekly limit (for example from a seeded or older schedule):
+		// wait for the weekly reset instead of sending a ping that cannot succeed.
+		if weekly, ok := rolling.WeeklyWait(state.Limits, now); ok {
+			state.NextPingAt = weekly
+			state.Mode = rolling.ModeWeeklyReached
+			r.saveStateLocked()
+			continue
+		}
 		state.Pinging = true
 		due = append(due, account)
 	}
@@ -271,6 +281,10 @@ func (r *roller) ping(account pluginapi.HostAuthFileEntry, settings rolling.Sett
 	state := r.stateLocked(account.ID)
 	outcome.Scheduled = state.NextPingAt
 	outcome.Mode = state.Mode
+	outcome.Known = state.Limits
+	if err != nil {
+		outcome.Failures = state.Failures + 1
+	}
 	next := rolling.NextPing(outcome)
 	state.Pinging = false
 	state.LastPingAt = at
@@ -280,9 +294,14 @@ func (r *roller) ping(account pluginapi.HostAuthFileEntry, settings rolling.Sett
 	state.LastModel = model
 	if err != nil {
 		state.LastError = err.Error()
+		state.Failures = outcome.Failures
+		if _, waiting := rolling.WeeklyWait(state.Limits, at); waiting {
+			state.Mode = rolling.ModeWeeklyReached
+		}
 	} else {
 		state.Limits = limits
 		state.Mode = limits.Mode()
+		state.Failures = 0
 	}
 	state.NextPingAt = next
 	r.saveStateLocked()
@@ -294,6 +313,7 @@ func (r *roller) ping(account pluginapi.HostAuthFileEntry, settings rolling.Sett
 	}
 	if err != nil {
 		fields["error"] = err.Error()
+		fields["failures"] = outcome.Failures
 		hostLog("warn", "Claude keep-rolling ping failed", fields)
 		return
 	}

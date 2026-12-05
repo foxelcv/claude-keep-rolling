@@ -472,3 +472,32 @@ func TestShouldRoll(t *testing.T) {
 		}
 	}
 }
+
+func TestWeeklyWaitAndBackoff(t *testing.T) {
+	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	one := 1.0
+	half := 0.5
+	reset := now.Add(48 * time.Hour)
+	if got, ok := WeeklyWait(Limits{Weekly: true, WeeklyReset: reset, WeeklyUtilization: &one}, now); !ok || !got.Equal(reset.Add(ResetBuffer)) {
+		t.Fatalf("used-up weekly: got %v %v", got, ok)
+	}
+	if _, ok := WeeklyWait(Limits{Weekly: true, WeeklyReset: reset, WeeklyUtilization: &half}, now); ok {
+		t.Fatal("half-used weekly should not wait")
+	}
+	if _, ok := WeeklyWait(Limits{Weekly: true, WeeklyReset: now.Add(-time.Hour), WeeklyUtilization: &one}, now); ok {
+		t.Fatal("past weekly reset should not wait")
+	}
+	// A failed ping on a known used-up account waits for the weekly reset.
+	next := NextPing(Outcome{At: now, Known: Limits{Weekly: true, WeeklyReset: reset, WeeklyRejected: true}, Failures: 1})
+	if !next.Equal(reset.Add(ResetBuffer)) {
+		t.Fatalf("failed ping on exhausted account: next %v", next)
+	}
+	for failures, want := range map[int]time.Duration{0: 15 * time.Minute, 1: 15 * time.Minute, 2: 30 * time.Minute, 3: time.Hour, 5: 4 * time.Hour, 6: 5 * time.Hour, 20: 5 * time.Hour} {
+		if got := FailureBackoff(failures); got != want {
+			t.Fatalf("FailureBackoff(%d)=%v want %v", failures, got, want)
+		}
+		if got := NextPing(Outcome{At: now, Failures: failures}); !got.Equal(now.Add(want)) {
+			t.Fatalf("NextPing failures=%d: %v", failures, got)
+		}
+	}
+}

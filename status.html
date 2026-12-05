@@ -294,7 +294,7 @@ function render(){
       next.title=abs(acc.next_ping_at);
       if(!acc.mode)next.textContent=(acc.last_ping_at&&!acc.last_ok?t("Retrying ","重试 "):t("Next ping ","下次 ping "))+when;
       else if(acc.mode==="no_five_hour")next.textContent=t("No 5h limit, re-check ","无 5 小时限制，复查 ")+when;
-      else if(acc.mode==="weekly_reached")next.textContent=t("Weekly used up, resumes ","每周额度用完，恢复 ")+when;
+      else if(acc.mode==="weekly_reached")next.textContent=ZH?"周限已用完，"+when+"恢复":"Weekly used up, resumes "+when;
       else{next.appendChild(el("span","ok",t("Rolling","保活中")));next.appendChild(el("small","",when));}
     }
     row.appendChild(next);
