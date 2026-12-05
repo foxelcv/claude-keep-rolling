@@ -1,18 +1,19 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" translate="no" class="notranslate">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Claude Keep Rolling</title>
 <style>
 :root{color-scheme:light dark;--bg:#fff;--fg:#1d1f24;--muted:#6b7280;--line:#e5e7eb;--panel:#f9fafb;--accent:#c96442;--accent-fg:#fff;--ok:#15803d;--err:#b91c1c}
 @media (prefers-color-scheme:dark){:root{--bg:#17181c;--fg:#e8e9ed;--muted:#9ca3af;--line:#2c2f36;--panel:#1e2026;--ok:#4ade80;--err:#f87171}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 40px}
 h1{font-size:20px;margin:0}
 h2{font-size:15px;margin:0}
-.sub{color:var(--muted);margin:2px 0 12px;font-size:12px}
+.sub{color:var(--muted);margin:4px 0 14px;font-size:13px}
 .head{display:flex;align-items:baseline;gap:10px}
 .version{color:var(--muted);font-size:12px}
 section{border:1px solid var(--line);border-radius:8px;margin-bottom:12px;overflow:hidden}
@@ -21,27 +22,27 @@ section{border:1px solid var(--line);border-radius:8px;margin-bottom:12px;overfl
 .pill{border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:999px;padding:2px 10px;font:inherit;font-size:12px;cursor:pointer}
 .pill[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 /* Fixed column widths: re-renders, a translator extension or longer labels can never resize or push the layout. */
-#accounts,.row{grid-template-columns:16px minmax(0,1fr) 170px 96px 130px 170px 150px 70px;column-gap:10px}
+#accounts,.row{grid-template-columns:18px minmax(0,1fr) 185px 110px 170px 175px 120px 64px;column-gap:14px}
 #accounts{display:grid}
 #accounts>.empty{grid-column:1/-1}
 /* Rows share the list's columns so labels line up; without subgrid each row sizes its own. */
-.row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;height:28px;padding:0 12px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden}
+.row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;height:38px;padding:0 14px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden}
 .row:not(.labels):hover{background:var(--panel)}
 .row.off{opacity:.55}
 .cell{overflow:hidden;text-overflow:ellipsis}
-.cell small{color:var(--muted);font-size:11px;margin-left:5px}
+.cell small{color:var(--muted);font-size:12px;margin-left:6px}
 .row:last-child{border-bottom:0}
-.row.labels{color:var(--muted);font-size:11px;padding-top:5px;padding-bottom:5px;position:sticky;top:0;background:var(--bg)}
+.row.labels{color:var(--muted);font-size:12px;height:32px;position:sticky;top:0;background:var(--bg)}
 .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tag{font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-left:5px}
+.tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-left:5px}
 .tag.keep{color:var(--accent);border-color:var(--accent)}
 .ok{color:var(--ok)}.err{color:var(--err)}.muted{color:var(--muted)}
-button.small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font:inherit;font-size:11px;padding:1px 8px;border-radius:5px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
+button.small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font:inherit;font-size:12px;padding:2px 10px;border-radius:5px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
 button.small:disabled{opacity:.5;cursor:default}
-input[type=checkbox]{width:14px;height:14px;margin:0;accent-color:var(--accent)}
-.keepbox{display:flex;overflow:hidden;white-space:nowrap;align-items:center;gap:4px;font-size:11px;color:var(--muted);cursor:pointer}
+input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:var(--accent)}
+.keepbox{display:flex;overflow:hidden;white-space:nowrap;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer}
 .fields{display:grid;gap:10px;padding:10px 12px}
-.models{display:flex;flex-wrap:wrap;gap:4px 14px}
+.models{display:flex;flex-wrap:wrap;gap:8px 18px}
 .models label{display:flex;align-items:center;gap:5px;cursor:pointer}
 .models .na{color:var(--muted)}
 label.field{display:grid;gap:4px}
@@ -52,31 +53,31 @@ input[type=text],input[type=password],select{font:inherit;padding:7px 9px;border
 .keybox{display:flex;gap:8px;padding:14px}
 .keybox input{flex:1}
 #saved{margin-left:auto;font-size:12px;color:var(--muted)}
-@media (max-width:760px){#accounts,.row{grid-template-columns:16px minmax(0,1fr) 150px 120px 64px}.row{grid-template-columns:subgrid}.row .cell.wide,.row.labels{display:none}}
+@media (max-width:760px){#accounts,.row{grid-template-columns:18px minmax(0,1fr) 170px 110px 60px}.row{grid-template-columns:subgrid}.row .cell.wide,.row.labels{display:none}}
 </style>
 </head>
 <body>
 <main>
 <div class="head"><h1>Claude Keep Rolling</h1><span class="version" id="version"></span></div>
-<p class="sub">Pings each selected Claude account right after its five-hour window resets, with one model picked at random per ping from the models you check. Accounts disabled in CLIProxyAPI are skipped unless “keep while disabled” is on for them.</p>
+<p class="sub" id="sub">Pings each selected Claude account right after its five-hour window resets, with one model picked at random per ping from the models you check. Accounts disabled in CLIProxyAPI are skipped unless “keep while disabled” is on for them.</p>
 
 <section id="key-section" hidden>
-<div class="bar"><h2>Management key</h2></div>
-<p class="notice">Enter the CLIProxyAPI management key. It is saved in this browser. Signed in to the Management Center with “remember password”, this page uses that key automatically.</p>
-<form class="keybox" id="key-form"><input type="password" id="key-input" autocomplete="off" placeholder="Management key"><button class="small" type="submit">Connect</button></form>
+<div class="bar"><h2 id="h-key">Management key</h2></div>
+<p class="notice" id="key-notice">Enter the CLIProxyAPI management key. It is saved in this browser. Signed in to the Management Center with “remember password”, this page uses that key automatically.</p>
+<form class="keybox" id="key-form"><input type="password" id="key-input" autocomplete="off" placeholder="Management key"><button class="small" type="submit" id="key-connect">Connect</button></form>
 </section>
 
 <div id="app" hidden>
 <section>
-<div class="bar"><h2>Accounts</h2><span class="count" id="count"></span><button class="pill" id="select-enabled" type="button" aria-pressed="false">Enabled only</button><button class="pill" id="select-all" type="button" aria-pressed="false">Select all</button><span id="saved"></span></div>
+<div class="bar"><h2 id="h-accounts">Accounts</h2><span class="count" id="count"></span><button class="pill" id="select-enabled" type="button" aria-pressed="false">Enabled only</button><button class="pill" id="select-all" type="button" aria-pressed="false">Select all</button><span id="saved"></span></div>
 <div id="accounts"></div>
 </section>
 
 <section>
-<div class="bar"><h2>Settings</h2></div>
+<div class="bar"><h2 id="h-settings">Settings</h2></div>
 <div class="fields">
-<div class="field"><span class="muted" style="font-size:12px">Models (each ping picks one at random)</span><div class="models" id="models"></div></div>
-<label class="field"><span>Prompt</span><input type="text" id="prompt"></label>
+<div class="field"><span class="muted" style="font-size:13px" id="l-models">Models (each ping picks one at random)</span><div class="models" id="models"></div></div>
+<label class="field"><span id="l-prompt">Prompt</span><input type="text" id="prompt"></label>
 </div>
 </section>
 </div>
@@ -96,6 +97,36 @@ var saving=0;
 var saves=0;
 // CLIProxyAPI may sit behind a reverse-proxy prefix; API paths share this page's prefix.
 var BASE=location.pathname.replace(/\/v0\/resource\/plugins\/.*$/,"");
+
+// One language only: follow the Management Center's language (its localStorage key), else the browser.
+function pickLang(){
+  var v="";
+  try{v=localStorage.getItem("cli-proxy-language")||"";}catch(e){}
+  try{var j=JSON.parse(v);if(typeof j==="string")v=j;else if(j&&j.state&&j.state.language)v=j.state.language;else if(j&&j.language)v=j.language;}catch(e){}
+  v=String(v||navigator.language||"en").toLowerCase();
+  return v.indexOf("zh")===0?"zh":"en";
+}
+var ZH=pickLang()==="zh";
+function t(en,zh){return ZH?zh:en;}
+function applyStatic(){
+  document.documentElement.lang=ZH?"zh-CN":"en";
+  var map={
+    sub:t("Pings each selected Claude account right after its five-hour window resets, with one model picked at random per ping from the models you check. Accounts disabled in CLIProxyAPI are skipped unless \u201ckeep while disabled\u201d is on for them.","在所选 Claude 账号的 5 小时窗口重置后立即发送一次 ping，每次从勾选的模型里随机挑一个。CLIProxyAPI 中已禁用的账号会跳过，除非给它打开了「禁用时保活」。"),
+    "h-key":t("Management key","管理密钥"),
+    "key-notice":t("Enter the CLIProxyAPI management key. It is saved in this browser. Signed in to the Management Center with \u201cremember password\u201d, this page uses that key automatically.","请输入 CLIProxyAPI 管理密钥，它只保存在本浏览器。如果管理中心登录时勾选了「记住密码」，本页会自动使用该密钥。"),
+    "key-connect":t("Connect","连接"),
+    "h-accounts":t("Accounts","账号"),
+    "h-settings":t("Settings","设置"),
+    "l-models":t("Models (each ping picks one at random)","模型（每次 ping 随机选一个）"),
+    "l-prompt":t("Prompt","提示词"),
+    "select-enabled":t("Enabled only","仅已启用"),
+    "select-all":t("Select all","全选")
+  };
+  Object.keys(map).forEach(function(id){var n=document.getElementById(id);if(n)n.textContent=map[id];});
+  document.getElementById("key-input").placeholder=t("Management key","管理密钥");
+  document.title=t("Claude Keep Rolling","Claude Keep Rolling 保活");
+}
+window.addEventListener("storage",function(e){if(e.key==="cli-proxy-language"){var z=pickLang()==="zh";if(z!==ZH){ZH=z;applyStatic();if(state&&settings)render();}}});
 
 function $(id){return document.getElementById(id);}
 function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
@@ -128,7 +159,7 @@ function api(method,path,body){
   if(body!==undefined){opts.headers["Content-Type"]="application/json";opts.body=JSON.stringify(body);}
   return fetch(BASE+path,opts).then(function(res){
     return res.json().catch(function(){return {};}).then(function(data){
-      if(res.status===401){askForKey("That management key was rejected.");throw new Error("unauthorized");}
+      if(res.status===401){askForKey(t("That management key was rejected.","管理密钥被拒绝。"));throw new Error("unauthorized");}
       if(!res.ok)throw new Error(data.error||data.message||("HTTP "+res.status));
       return data;
     });
@@ -152,9 +183,9 @@ function rel(iso,now){
   if(!iso)return "";
   var ms=Date.parse(iso)-now;
   var mins=Math.round(Math.abs(ms)/60000);
-  if(mins<1)return ms>=0?"in under a minute":"just now";
-  var text=mins<60?mins+"m":mins<1440?Math.floor(mins/60)+"h "+(mins%60)+"m":Math.floor(mins/1440)+"d "+Math.floor(mins%1440/60)+"h";
-  return ms>=0?"in "+text:text+" ago";
+  if(mins<1)return ms>=0?t("in under a minute","1 分钟内"):t("just now","刚刚");
+  var text=ZH?(mins<60?mins+" 分钟":mins<1440?Math.floor(mins/60)+" 小时 "+(mins%60)+" 分":Math.floor(mins/1440)+" 天 "+Math.floor(mins%1440/60)+" 小时"):(mins<60?mins+"m":mins<1440?Math.floor(mins/60)+"h "+(mins%60)+"m":Math.floor(mins/1440)+"d "+Math.floor(mins%1440/60)+"h");
+  return ZH?(ms>=0?text+"后":text+"前"):(ms>=0?"in "+text:text+" ago");
 }
 
 function abs(iso){return iso?new Date(iso).toLocaleString():"";}
@@ -178,8 +209,8 @@ function load(){
     };
     $("key-section").hidden=true;
     $("app").hidden=false;
-    showError(state.list_error?"Could not list accounts: "+state.list_error:
-      state.config_error?"The plugin config is invalid, so the previous settings are still in use: "+state.config_error:"");
+    showError(state.list_error?t("Could not list accounts: ","无法列出账号：")+state.list_error:
+      state.config_error?t("The plugin config is invalid, so the previous settings are still in use: ","插件配置无效，仍在使用之前的设置：")+state.config_error:"");
     render();
     loadModels();
   }).catch(function(e){if(e.message!=="unauthorized")showError(e.message);});
@@ -199,49 +230,49 @@ function render(){
   $("version").textContent="v"+state.version;
   var pill=$("select-all");
   pill.setAttribute("aria-pressed",settings.select_all?"true":"false");
-  pill.title=settings.select_all?"Every account is selected, including ones added later. Click to clear.":"Select every account, including ones added later.";
+  pill.title=settings.select_all?t("Every account is selected, including ones added later. Click to clear.","已选中全部账号，以后新加的也会自动选上。再点一次取消。"):t("Select every account, including ones added later.","选中全部账号，以后新加的也会自动选上。");
   var enabledIds=state.accounts.filter(function(a){return !a.disabled;}).map(function(a){return a.id;});
   var onlyEnabled=!settings.select_all&&enabledIds.length>0&&settings.accounts.length===enabledIds.length&&enabledIds.every(function(id){return settings.accounts.indexOf(id)>=0;});
   var pe=$("select-enabled");
   pe.setAttribute("aria-pressed",onlyEnabled?"true":"false");
-  pe.title="Select only the accounts that are enabled in CLIProxyAPI right now ("+enabledIds.length+"). Accounts added or enabled later are not picked up automatically.";
+  pe.title=t("Select only the accounts that are enabled in CLIProxyAPI right now ("+enabledIds.length+"). Accounts added or enabled later are not picked up automatically.","只选 CLIProxyAPI 中当前已启用的账号（"+enabledIds.length+" 个）。之后新加或重新启用的账号不会自动选上。");
   renderModels();
   if(document.activeElement!==$("prompt"))$("prompt").value=settings.prompt;
 
   var list=$("accounts");
   list.replaceChildren();
   if(!state.accounts.length){
-    list.appendChild(el("p","empty","No Claude accounts in CLIProxyAPI yet. Log one in from the Management Center and it will show up here."));
+    list.appendChild(el("p","empty",t("No Claude accounts in CLIProxyAPI yet. Log one in from the Management Center and it will show up here.","CLIProxyAPI 里还没有 Claude 账号。在管理中心登录一个后会显示在这里。")));
     return;
   }
   var labels=el("div","row labels");
-  ["","Account","Last ping","5h reset","Weekly","Next","",""].forEach(function(t,i){labels.appendChild(el("span",i>1&&i<5?"cell wide":"cell",t));});
+  ["",t("Account","账号"),t("Last ping","上次 ping"),t("5h reset","5 小时重置"),t("Weekly","每周额度"),t("Next","下一步"),"",""].forEach(function(t,i){labels.appendChild(el("span",i>1&&i<5?"cell wide":"cell",t));});
   list.appendChild(labels);
   var rolling=state.accounts.filter(rolls).length;
-  $("count").textContent=rolling+" / "+state.accounts.length+" rolling";
+  $("count").textContent=t(rolling+" / "+state.accounts.length+" rolling","保活中 "+rolling+" / "+state.accounts.length);
   state.accounts.forEach(function(acc){
     var row=el("div",rolls(acc)?"row":"row off");
     var box=el("input");box.type="checkbox";box.checked=selected(acc.id);
-    box.setAttribute("aria-label","Keep "+acc.name+" rolling");
+    box.setAttribute("aria-label",t("Keep "+acc.name+" rolling","保活 "+acc.name));
     box.addEventListener("change",function(){toggle(acc.id,box.checked);});
     row.appendChild(box);
 
     var name=el("div","name",acc.name);name.title=acc.id;
-    if(acc.disabled)name.appendChild(el("span",keepDisabled(acc.id)?"tag keep":"tag",keepDisabled(acc.id)?"Disabled · kept":"Disabled"));
+    if(acc.disabled)name.appendChild(el("span",keepDisabled(acc.id)?"tag keep":"tag",keepDisabled(acc.id)?t("Disabled · kept","已禁用 · 保活"):t("Disabled","已禁用")));
     row.appendChild(name);
 
     var last=el("div","cell wide");
-    if(acc.pinging){last.textContent="Pinging...";}
+    if(acc.pinging){last.textContent=t("Pinging...","发送中…");}
     else if(acc.last_ping_at){
-      last.appendChild(el("span",acc.last_ok?"ok":"err",(acc.last_ok?"OK ":"Failed ")+rel(acc.last_ping_at,now)));
+      last.appendChild(el("span",acc.last_ok?"ok":"err",(acc.last_ok?t("OK ","成功 "):t("Failed ","失败 "))+rel(acc.last_ping_at,now)));
       if(acc.last_model)last.appendChild(el("small","",modelName(acc.last_model).replace(/^Claude /,"")));
       last.title=abs(acc.last_ping_at)+(acc.last_model?" · "+acc.last_model:"")+(acc.last_error?"\n"+acc.last_error:"");
-    }else last.appendChild(el("span","muted","Never"));
+    }else last.appendChild(el("span","muted",t("Never","从未")));
     row.appendChild(last);
 
     var reset=el("div","cell wide");
     if(acc.reset_at){reset.textContent=rel(acc.reset_at,now);reset.title=abs(acc.reset_at);}
-    else reset.appendChild(el("span","muted",acc.mode==="no_five_hour"?"None":"Unknown"));
+    else reset.appendChild(el("span","muted",acc.mode==="no_five_hour"?t("None","无"):t("Unknown","未知")));
     row.appendChild(reset);
 
     var weekly=el("div","cell wide");
@@ -250,31 +281,31 @@ function render(){
       var pct=Math.round(used*100);
       // Only a used-up limit reads 100%.
       if(used<1)pct=Math.min(pct,99);
-      weekly.appendChild(el("span",used>=1?"err":"",pct+"% used"));
-    }else weekly.appendChild(el("span","muted","Unknown"));
-    if(acc.weekly_reset_at){weekly.appendChild(el("small","",rel(acc.weekly_reset_at,now)));weekly.title="Weekly limit resets "+abs(acc.weekly_reset_at);}
+      weekly.appendChild(el("span",used>=1?"err":"",t(pct+"% used","已用 "+pct+"%")));
+    }else weekly.appendChild(el("span","muted",t("Unknown","未知")));
+    if(acc.weekly_reset_at){weekly.appendChild(el("small","",rel(acc.weekly_reset_at,now)));weekly.title=t("Weekly limit resets ","每周额度重置于 ")+abs(acc.weekly_reset_at);}
     row.appendChild(weekly);
 
     var next=el("div","cell");
-    if(!rolls(acc))next.appendChild(el("span","muted",selected(acc.id)?"Disabled, not kept":"Not rolling"));
-    else if(!acc.next_ping_at)next.appendChild(el("span","muted","Soon"));
+    if(!rolls(acc))next.appendChild(el("span","muted",selected(acc.id)?t("Disabled, not kept","已禁用，未保活"):t("Not rolling","未保活")));
+    else if(!acc.next_ping_at)next.appendChild(el("span","muted",t("Soon","即将")));
     else{
       var when=rel(acc.next_ping_at,now);
       next.title=abs(acc.next_ping_at);
-      if(!acc.mode)next.textContent=(acc.last_ping_at&&!acc.last_ok?"Retrying ":"Next ping ")+when;
-      else if(acc.mode==="no_five_hour")next.textContent="No 5h limit, re-check "+when;
-      else if(acc.mode==="weekly_reached")next.textContent="Weekly used up, resumes "+when;
-      else{next.appendChild(el("span","ok","Rolling"));next.appendChild(el("small","",when));}
+      if(!acc.mode)next.textContent=(acc.last_ping_at&&!acc.last_ok?t("Retrying ","重试 "):t("Next ping ","下次 ping "))+when;
+      else if(acc.mode==="no_five_hour")next.textContent=t("No 5h limit, re-check ","无 5 小时限制，复查 ")+when;
+      else if(acc.mode==="weekly_reached")next.textContent=t("Weekly used up, resumes ","每周额度用完，恢复 ")+when;
+      else{next.appendChild(el("span","ok",t("Rolling","保活中")));next.appendChild(el("small","",when));}
     }
     row.appendChild(next);
 
-    var keep=el("label","keepbox");keep.title="Keep rolling this account even while it is disabled in CLIProxyAPI";
+    var keep=el("label","keepbox");keep.title=t("Keep rolling this account even while it is disabled in CLIProxyAPI","即使该账号在 CLIProxyAPI 中被禁用，也继续保活");
     var kb=el("input");kb.type="checkbox";kb.checked=keepDisabled(acc.id);
     kb.addEventListener("change",function(){toggleKeep(acc.id,kb.checked);});
-    keep.appendChild(kb);keep.appendChild(document.createTextNode("keep while disabled"));
+    keep.appendChild(kb);keep.appendChild(document.createTextNode(t("keep while disabled","禁用时保活")));
     row.appendChild(keep);
 
-    var btn=el("button","small","Ping");btn.type="button";btn.disabled=(acc.disabled&&!keepDisabled(acc.id))||acc.pinging;
+    var btn=el("button","small",t("Ping","Ping"));btn.type="button";btn.disabled=(acc.disabled&&!keepDisabled(acc.id))||acc.pinging;
     btn.addEventListener("click",function(){pingNow(acc.id,btn);});
     row.appendChild(btn);
     list.appendChild(row);
@@ -284,13 +315,13 @@ function render(){
 function save(patch){
   Object.assign(settings,patch);
   render();
-  $("saved").textContent="Saving...";
+  $("saved").textContent=t("Saving...","保存中…");
   saving++;
   saves++;
   return api("PATCH","/v0/management/plugins/"+PLUGIN+"/config",patch).finally(function(){saving--;saves++;}).then(function(){
-    $("saved").textContent="Saved";
+    $("saved").textContent=t("Saved","已保存");
     setTimeout(function(){$("saved").textContent="";},2000);
-  }).catch(function(e){$("saved").textContent="";if(e.message!=="unauthorized")showError("Save failed: "+e.message);load();});
+  }).catch(function(e){$("saved").textContent="";if(e.message!=="unauthorized")showError(t("Save failed: ","保存失败：")+e.message);load();});
 }
 
 function toggle(id,on){
@@ -311,9 +342,9 @@ function toggleKeep(id,on){
 }
 
 function pingNow(id,btn){
-  btn.disabled=true;btn.textContent="Pinging...";
+  btn.disabled=true;btn.textContent=t("Pinging...","发送中…");
   api("POST","/v0/management/"+PLUGIN+"/ping",{id:id}).then(function(data){state=data;render();})
-    .catch(function(e){if(e.message!=="unauthorized"){showError("Ping failed: "+e.message);load();}});
+    .catch(function(e){if(e.message!=="unauthorized"){showError(t("Ping failed: ","Ping 失败：")+e.message);load();}});
 }
 
 function loadModels(){
@@ -376,13 +407,13 @@ function renderModels(){
     cb.addEventListener("change",function(){
       var next=settings.models.filter(function(x){return x!==id;});
       if(cb.checked)next.push(id);
-      if(!next.length){cb.checked=true;showError("Keep at least one model checked.");return;}
+      if(!next.length){cb.checked=true;showError(t("Keep at least one model checked.","至少保留一个模型。"));return;}
       showError("");
       save({models:next});
     });
     lab.appendChild(cb);
     var text=modelName(id);
-    if(models.length&&models.indexOf(id)<0){text+=" (not available)";lab.className="na";}
+    if(models.length&&models.indexOf(id)<0){text+=t(" (not available)","（不可用）");lab.className="na";}
     lab.appendChild(document.createTextNode(text));
     box.appendChild(lab);
   });
@@ -390,7 +421,7 @@ function renderModels(){
 
 $("select-enabled").addEventListener("click",function(){
   var ids=state.accounts.filter(function(a){return !a.disabled;}).map(function(a){return a.id;});
-  if(!ids.length){showError("No account is enabled in CLIProxyAPI right now.");return;}
+  if(!ids.length){showError(t("No account is enabled in CLIProxyAPI right now.","CLIProxyAPI 中当前没有已启用的账号。"));return;}
   showError("");
   save({select_all:false,accounts:ids});
 });
@@ -407,6 +438,7 @@ $("key-form").addEventListener("submit",function(ev){
   load();
 });
 
+applyStatic();
 key=localStorage.getItem(KEY_STORE)||centerKey();
 if(key)load();else askForKey("");
 setInterval(function(){if(key&&!document.hidden)load();},15000);
