@@ -479,6 +479,7 @@ func (r *roller) loadStateLocked() {
 	if err := json.Unmarshal(raw, &saved); err != nil {
 		return
 	}
+	changed := false
 	for id, state := range saved {
 		if state == nil || r.states[id] != nil {
 			continue
@@ -488,8 +489,12 @@ func (r *roller) loadStateLocked() {
 		if weekly, ok := rolling.WeeklyWait(state.Limits, time.Now()); ok && state.NextPingAt.Before(weekly) {
 			state.NextPingAt = weekly
 			state.Mode = rolling.ModeWeeklyReached
+			changed = true
 		}
 		r.states[id] = state
+	}
+	if changed {
+		r.saveStateLocked()
 	}
 }
 
