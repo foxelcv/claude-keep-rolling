@@ -284,6 +284,8 @@ type Outcome struct {
 	Limits Limits
 	// CooldownUntil is the host's retry time for the account after a failure.
 	CooldownUntil time.Time
+	// Failure is what the failed reply says about retrying (model cooldown, org OAuth denied).
+	Failure Failure
 	// Manual marks a ping started from the status page. Scheduled is the next
 	// ping that was already planned when it started, and Mode the account's mode then.
 	Manual    bool
@@ -327,6 +329,17 @@ func NextPing(o Outcome) time.Time {
 			return weekly
 		}
 		next := o.At.Add(FailureBackoff(o.Failures))
+		switch o.Failure.Wait {
+		case WaitOrgOAuthDenied:
+			// Not a rate limit: re-check at the longest backoff instead of doubling up to it.
+			next = o.At.Add(MaxFailureBackoff)
+		case WaitModelCooldown:
+			if o.Failure.ResetIn <= weeklyMaxAhead {
+				if cooled := o.At.Add(o.Failure.ResetIn + ResetBuffer); cooled.After(next) {
+					next = cooled
+				}
+			}
+		}
 		if cooled := o.CooldownUntil.Add(ResetBuffer); !o.CooldownUntil.IsZero() && cooled.After(next) {
 			next = cooled
 		}

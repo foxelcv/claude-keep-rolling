@@ -42,6 +42,8 @@ type accountState struct {
 	NextPingAt time.Time
 	// Failures counts failed pings in a row; it resets on success.
 	Failures int `json:",omitempty"`
+	// Wait is what the last failed ping waits for (model cooldown, org OAuth denied).
+	Wait rolling.Wait `json:",omitempty"`
 	// Pinging is runtime-only and never persisted.
 	Pinging bool `json:"-"`
 }
@@ -206,6 +208,11 @@ func (r *roller) claimDue(accounts []pluginapi.HostAuthFileEntry, settings rolli
 		if state.Pinging || now.Before(state.NextPingAt) {
 			continue
 		}
+		// The host holds the account in a cooldown: a ping would only add a failure.
+		// Checked from the live list every round and never written into NextPingAt.
+		if _, cooling := rolling.HostCooldownWait(account.NextRetryAfter, now); cooling {
+			continue
+		}
 		// Known used-up weekly limit (for example from a seeded or older schedule):
 		// wait for the weekly reset instead of sending a ping that cannot succeed.
 		if weekly, ok := rolling.WeeklyWait(state.Limits, now); ok {
@@ -275,6 +282,7 @@ func (r *roller) ping(account pluginapi.HostAuthFileEntry, settings rolling.Sett
 	outcome := rolling.Outcome{At: at, OK: err == nil, Limits: limits, Manual: manual}
 	if err != nil {
 		outcome.CooldownUntil = cooldownUntil(account.ID)
+		outcome.Failure = rolling.ParseFailure(status, failureText(err))
 	}
 
 	r.mu.Lock()
@@ -295,6 +303,7 @@ func (r *roller) ping(account pluginapi.HostAuthFileEntry, settings rolling.Sett
 	if err != nil {
 		state.LastError = err.Error()
 		state.Failures = outcome.Failures
+		state.Wait = outcome.Failure.Wait
 		if _, waiting := rolling.WeeklyWait(state.Limits, at); waiting {
 			state.Mode = rolling.ModeWeeklyReached
 		}
@@ -302,6 +311,7 @@ func (r *roller) ping(account pluginapi.HostAuthFileEntry, settings rolling.Sett
 		state.Limits = limits
 		state.Mode = limits.Mode()
 		state.Failures = 0
+		state.Wait = rolling.WaitNone
 	}
 	state.NextPingAt = next
 	r.saveStateLocked()
@@ -314,6 +324,9 @@ func (r *roller) ping(account pluginapi.HostAuthFileEntry, settings rolling.Sett
 	if err != nil {
 		fields["error"] = err.Error()
 		fields["failures"] = outcome.Failures
+		if outcome.Failure.Wait != rolling.WaitNone {
+			fields["wait"] = string(outcome.Failure.Wait)
+		}
 		hostLog("warn", "Claude keep-rolling ping failed", fields)
 		return
 	}
@@ -386,7 +399,7 @@ func sendPing(accountID, model, prompt string) (rolling.Limits, int, error) {
 		return rolling.Limits{}, 0, fmt.Errorf("decode model response: %w", err)
 	}
 	if resp.StatusCode >= 400 {
-		return rolling.Limits{}, resp.StatusCode, fmt.Errorf("HTTP %d: %s", resp.StatusCode, truncate(string(resp.Body), 300))
+		return rolling.Limits{}, resp.StatusCode, &replyError{status: resp.StatusCode, body: string(resp.Body)}
 	}
 	return rolling.ParseLimits(resp.Headers), resp.StatusCode, nil
 }
@@ -437,6 +450,25 @@ func accountName(account pluginapi.HostAuthFileEntry) string {
 func hostLog(level, message string, fields map[string]any) {
 	fields["plugin"] = pluginID
 	_, _ = callHost(pluginabi.MethodHostLog, map[string]any{"level": level, "message": message, "fields": fields})
+}
+
+// replyError is an error reply from upstream. Error() keeps the saved text short, while
+// failureText hands the whole body to rolling.ParseFailure.
+type replyError struct {
+	status int
+	body   string
+}
+
+func (e *replyError) Error() string {
+	return fmt.Sprintf("HTTP %d: %s", e.status, truncate(e.body, 300))
+}
+
+func failureText(err error) string {
+	var reply *replyError
+	if errors.As(err, &reply) {
+		return reply.body
+	}
+	return err.Error()
 }
 
 func truncate(value string, limit int) string {

@@ -288,7 +288,10 @@ function render(){
 
     var next=el("div","cell");
     if(!rolls(acc))next.appendChild(el("span","muted",selected(acc.id)?t("Disabled, not kept","已禁用，未保活"):t("Not rolling","未保活")));
+    else if(acc.host_cooldown_until){next.title=abs(acc.host_cooldown_until);next.textContent=ZH?"等待 CPA 冷却，至 "+rel(acc.host_cooldown_until,now):"Waiting for CPA cooldown, until "+rel(acc.host_cooldown_until,now);}
+    else if(acc.wait==="org_oauth_denied"&&!acc.last_ok){next.title=t("Anthropic does not allow OAuth for this account's organization","Anthropic 不允许该账号所在组织使用 OAuth")+(acc.next_ping_at?" · "+abs(acc.next_ping_at):"");next.appendChild(el("span","err",t("Org denies OAuth","组织拒绝 OAuth")));if(acc.next_ping_at)next.appendChild(el("small","",t("re-check ","复查 ")+rel(acc.next_ping_at,now)));}
     else if(!acc.next_ping_at)next.appendChild(el("span","muted",t("Soon","即将")));
+    else if(acc.wait==="model_cooldown"&&!acc.last_ok){next.title=abs(acc.next_ping_at);next.textContent=ZH?"模型冷却中，"+rel(acc.next_ping_at,now)+"重试":"Model cooling down, retry "+rel(acc.next_ping_at,now);}
     else{
       var when=rel(acc.next_ping_at,now);
       next.title=abs(acc.next_ping_at);

@@ -167,6 +167,11 @@ type accountView struct {
 	WeeklyResetAt     *time.Time   `json:"weekly_reset_at,omitempty"`
 	WeeklyUtilization *float64     `json:"weekly_utilization,omitempty"`
 	NextPingAt        *time.Time   `json:"next_ping_at,omitempty"`
+	// Wait is what the last failed ping waits for: model_cooldown or org_oauth_denied.
+	Wait rolling.Wait `json:"wait,omitempty"`
+	// HostCooldownUntil is set while CLIProxyAPI holds the account in a cooldown;
+	// scheduled pings wait for it.
+	HostCooldownUntil *time.Time `json:"host_cooldown_until,omitempty"`
 }
 
 type stateView struct {
@@ -189,31 +194,43 @@ func buildState(now time.Time) stateView {
 		return view
 	}
 	for _, account := range accounts {
-		item := accountView{
-			ID:       account.ID,
-			Name:     accountName(account),
-			Disabled: account.Disabled,
-			Selected: settings.Selected(account.ID),
-
-			PingDisabled: settings.PingsWhenDisabled(account.ID),
-			Rolling:      settings.ShouldRoll(account.ID, account.Disabled),
-		}
-		if state, ok := keeper.snapshot(account.ID); ok {
-			item.Pinging = state.Pinging
-			item.LastPingAt = timeOrNil(state.LastPingAt)
-			item.LastOK = state.LastOK
-			item.LastStatus = state.LastStatus
-			item.LastError = state.LastError
-			item.LastModel = state.LastModel
-			item.ResetAt = timeOrNil(state.Limits.FiveHourReset)
-			item.Mode = state.Mode
-			item.WeeklyResetAt = timeOrNil(state.Limits.WeeklyReset)
-			item.WeeklyUtilization = state.Limits.WeeklyUtilization
-			item.NextPingAt = timeOrNil(state.NextPingAt)
-		}
-		view.Accounts = append(view.Accounts, item)
+		view.Accounts = append(view.Accounts, viewAccount(account, settings, now))
 	}
 	return view
+}
+
+// viewAccount builds one account's status row from the host's live entry and the saved schedule.
+func viewAccount(account pluginapi.HostAuthFileEntry, settings rolling.Settings, now time.Time) accountView {
+	item := accountView{
+		ID:       account.ID,
+		Name:     accountName(account),
+		Disabled: account.Disabled,
+		Selected: settings.Selected(account.ID),
+
+		PingDisabled: settings.PingsWhenDisabled(account.ID),
+		Rolling:      settings.ShouldRoll(account.ID, account.Disabled),
+	}
+	if state, ok := keeper.snapshot(account.ID); ok {
+		item.Pinging = state.Pinging
+		item.LastPingAt = timeOrNil(state.LastPingAt)
+		item.LastOK = state.LastOK
+		item.LastStatus = state.LastStatus
+		item.LastError = state.LastError
+		item.LastModel = state.LastModel
+		item.ResetAt = timeOrNil(state.Limits.FiveHourReset)
+		item.Mode = state.Mode
+		item.WeeklyResetAt = timeOrNil(state.Limits.WeeklyReset)
+		item.WeeklyUtilization = state.Limits.WeeklyUtilization
+		item.Wait = state.Wait
+		// An account outside the rotation has no next ping; a stale time would mislead.
+		if item.Rolling {
+			item.NextPingAt = timeOrNil(state.NextPingAt)
+		}
+	}
+	if until, cooling := rolling.HostCooldownWait(account.NextRetryAfter, now); cooling && item.Rolling {
+		item.HostCooldownUntil = &until
+	}
+	return item
 }
 
 func handlePing(req managementRequest) managementResponse {
