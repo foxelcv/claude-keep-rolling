@@ -6,8 +6,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Claude Keep Rolling</title>
 <style>
-:root{color-scheme:light dark;--bg:#fff;--fg:#1d1f24;--muted:#6b7280;--line:#e5e7eb;--panel:#f9fafb;--accent:#c96442;--accent-fg:#fff;--ok:#15803d;--err:#b91c1c}
-@media (prefers-color-scheme:dark){:root{--bg:#17181c;--fg:#e8e9ed;--muted:#9ca3af;--line:#2c2f36;--panel:#1e2026;--ok:#4ade80;--err:#f87171}}
+:root{color-scheme:light dark;--bg:#fff;--fg:#1d1f24;--muted:#6b7280;--line:#e5e7eb;--panel:#f9fafb;--accent:#c96442;--accent-fg:#fff;--ok:#15803d;--err:#b91c1c;--warn:#b45309}
+@media (prefers-color-scheme:dark){:root{--bg:#17181c;--fg:#e8e9ed;--muted:#9ca3af;--line:#2c2f36;--panel:#1e2026;--ok:#4ade80;--err:#f87171;--warn:#fbbf24}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 40px}
@@ -36,7 +36,7 @@ section{border:1px solid var(--line);border-radius:8px;margin-bottom:12px;overfl
 .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-left:5px}
 .tag.keep{color:var(--accent);border-color:var(--accent)}
-.ok{color:var(--ok)}.err{color:var(--err)}.muted{color:var(--muted)}
+.ok{color:var(--ok)}.err{color:var(--err)}.warn{color:var(--warn)}.muted{color:var(--muted)}
 button.small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font:inherit;font-size:12px;padding:2px 10px;border-radius:5px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
 button.small:disabled{opacity:.5;cursor:default}
 input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:var(--accent)}
@@ -264,7 +264,9 @@ function render(){
     var last=el("div","cell wide");
     if(acc.pinging){last.textContent=t("Pinging...","发送中…");}
     else if(acc.last_ping_at){
-      last.appendChild(el("span",acc.last_ok?"ok":"err",(acc.last_ok?t("OK ","成功 "):t("Failed ","失败 "))+rel(acc.last_ping_at,now)));
+      if(acc.last_ok)last.appendChild(el("span","ok",t("OK ","成功 ")+rel(acc.last_ping_at,now)));
+      else if(acc.wait==="quota_exhausted")last.appendChild(el("span","warn",t("Limit used up ","额度用尽 ")+rel(acc.last_ping_at,now)));
+      else last.appendChild(el("span","err",t("Failed ","失败 ")+rel(acc.last_ping_at,now)));
       if(acc.last_model)last.appendChild(el("small","",modelName(acc.last_model).replace(/^Claude /,"")));
       last.title=abs(acc.last_ping_at)+(acc.last_model?" · "+acc.last_model:"")+(acc.last_error?"\n"+acc.last_error:"");
     }else last.appendChild(el("span","muted",t("Never","从未")));

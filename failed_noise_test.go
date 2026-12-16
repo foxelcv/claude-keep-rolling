@@ -1,6 +1,7 @@
 package main
 
 import (
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -130,5 +131,74 @@ func TestFailureTextKeepsWholeReply(t *testing.T) {
 	}
 	if f := rolling.ParseFailure(429, failureText(err)); f.Wait != rolling.WaitModelCooldown || f.ResetIn != 2*time.Minute {
 		t.Fatalf("failure from a long reply = %+v", f)
+	}
+}
+
+func TestRateLimitIsQuotaWait(t *testing.T) {
+	msg := `HTTP 429: {"type":"error","error":{"type":"rate_limit_error","message":"This request would exceed your account's rate limit. Please try again later."},"request_id":"req_x"}`
+	if got := rolling.ParseFailure(429, msg).Wait; got != rolling.WaitQuotaExhausted {
+		t.Fatalf("Wait = %q, want quota_exhausted", got)
+	}
+	// A cut-off body still counts.
+	if got := rolling.ParseFailure(429, msg[:80]).Wait; got != rolling.WaitQuotaExhausted {
+		t.Fatalf("truncated Wait = %q", got)
+	}
+	// CLIProxyAPI's own model cooldown keeps its wait.
+	cool := `HTTP 429: {"error":{"code":"model_cooldown","reset_seconds":60}}`
+	if got := rolling.ParseFailure(429, cool).Wait; got != rolling.WaitModelCooldown {
+		t.Fatalf("model cooldown Wait = %q", got)
+	}
+}
+
+func TestLearnFromCooldown(t *testing.T) {
+	at := time.Date(2026, 12, 16, 22, 31, 0, 0, time.UTC)
+	known := rolling.Limits{FiveHour: true, Weekly: true, FiveHourReset: at.Add(-6 * time.Hour)}
+
+	weekly := at.Add(4 * 24 * time.Hour)
+	got, ok := rolling.LearnFromCooldown(known, at, weekly)
+	if !ok || !got.WeeklyReached() || !got.WeeklyReset.Equal(weekly) {
+		t.Fatalf("weekly cooldown learned %+v ok=%v", got, ok)
+	}
+	if next, waiting := rolling.WeeklyWait(got, at); !waiting || !next.Equal(weekly.Add(rolling.ResetBuffer)) {
+		t.Fatalf("WeeklyWait = %s %v", next, waiting)
+	}
+
+	window := at.Add(3 * time.Hour)
+	got, ok = rolling.LearnFromCooldown(known, at, window)
+	if !ok || got.WeeklyReached() || !got.FiveHourReset.Equal(window) {
+		t.Fatalf("five-hour cooldown learned %+v ok=%v", got, ok)
+	}
+
+	for _, c := range []time.Time{{}, at.Add(-time.Minute), at.Add(5 * time.Minute), at.Add(30 * 24 * time.Hour)} {
+		if _, ok := rolling.LearnFromCooldown(known, at, c); ok {
+			t.Fatalf("cooldown %s must teach nothing", c)
+		}
+	}
+}
+
+func TestLoadUpgradesOldRateLimitState(t *testing.T) {
+	path := filepath.Join(t.TempDir(), stateFileName)
+	ping := time.Now().Add(-10 * time.Minute).UTC().Truncate(time.Second)
+	next := ping.Add(4*24*time.Hour + rolling.ResetBuffer)
+	util := 0.98
+	r := newRoller()
+	r.statePath = path
+	r.loaded = true
+	r.states["a"] = &accountState{
+		LastPingAt: ping, LastStatus: 429, Mode: rolling.ModeRolling, NextPingAt: next, Failures: 1,
+		LastError: `HTTP 429: {"type":"error","error":{"type":"rate_limit_error","message":"limit"}}`,
+		Limits:    rolling.Limits{FiveHour: true, Weekly: true, WeeklyUtilization: &util},
+	}
+	r.saveStateLocked()
+
+	fresh := newRoller()
+	fresh.statePath = path
+	fresh.loadStateLocked()
+	got := fresh.states["a"]
+	if got.Wait != rolling.WaitQuotaExhausted || got.Mode != rolling.ModeWeeklyReached || !got.Limits.WeeklyReached() {
+		t.Fatalf("upgraded state = %+v", got)
+	}
+	if !got.NextPingAt.Equal(next) {
+		t.Fatalf("next ping moved to %s, want %s", got.NextPingAt, next)
 	}
 }
