@@ -167,7 +167,7 @@ type accountView struct {
 	WeeklyResetAt     *time.Time   `json:"weekly_reset_at,omitempty"`
 	WeeklyUtilization *float64     `json:"weekly_utilization,omitempty"`
 	NextPingAt        *time.Time   `json:"next_ping_at,omitempty"`
-	// Wait is what the last failed ping waits for: model_cooldown or org_oauth_denied.
+	// Wait is what the last failed ping waits for: model_cooldown, org_oauth_denied or quota_exhausted.
 	Wait rolling.Wait `json:"wait,omitempty"`
 	// HostCooldownUntil is set while CLIProxyAPI holds the account in a cooldown;
 	// scheduled pings wait for it.

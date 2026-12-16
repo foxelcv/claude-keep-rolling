@@ -42,7 +42,7 @@ type accountState struct {
 	NextPingAt time.Time
 	// Failures counts failed pings in a row; it resets on success.
 	Failures int `json:",omitempty"`
-	// Wait is what the last failed ping waits for (model cooldown, org OAuth denied).
+	// Wait is what the last failed ping waits for (model cooldown, org OAuth denied, used-up quota).
 	Wait rolling.Wait `json:",omitempty"`
 	// Pinging is runtime-only and never persisted.
 	Pinging bool `json:"-"`
@@ -304,6 +304,12 @@ func (r *roller) ping(account pluginapi.HostAuthFileEntry, settings rolling.Sett
 		state.LastError = err.Error()
 		state.Failures = outcome.Failures
 		state.Wait = outcome.Failure.Wait
+		// A 429 means the account's own traffic hit a limit; the host cooldown says which.
+		if state.Wait == rolling.WaitQuotaExhausted {
+			if learned, ok := rolling.LearnFromCooldown(state.Limits, at, outcome.CooldownUntil); ok {
+				state.Limits = learned
+			}
+		}
 		if _, waiting := rolling.WeeklyWait(state.Limits, at); waiting {
 			state.Mode = rolling.ModeWeeklyReached
 		}
@@ -517,6 +523,9 @@ func (r *roller) loadStateLocked() {
 			continue
 		}
 		state.Pinging = false
+		if upgradeRateLimitState(state) {
+			changed = true
+		}
 		// Show a known used-up weekly limit as waiting for its reset right away.
 		if weekly, ok := rolling.WeeklyWait(state.Limits, time.Now()); ok && state.NextPingAt.Before(weekly) {
 			state.NextPingAt = weekly
@@ -528,6 +537,28 @@ func (r *roller) loadStateLocked() {
 	if changed {
 		r.saveStateLocked()
 	}
+}
+
+// upgradeRateLimitState marks a 429 saved by an older version as a quota wait. Its
+// next ping was set from the host cooldown, so one more than a five-hour window ahead
+// is the weekly reset the account waits for.
+func upgradeRateLimitState(state *accountState) bool {
+	if state.LastOK || state.LastStatus != 429 || state.Wait != rolling.WaitNone {
+		return false
+	}
+	if rolling.ParseFailure(state.LastStatus, state.LastError).Wait != rolling.WaitQuotaExhausted {
+		return false
+	}
+	state.Wait = rolling.WaitQuotaExhausted
+	if state.NextPingAt.Sub(state.LastPingAt) > 6*time.Hour {
+		if learned, ok := rolling.LearnFromCooldown(state.Limits, state.LastPingAt, state.NextPingAt.Add(-rolling.ResetBuffer)); ok {
+			state.Limits = learned
+			if learned.WeeklyReached() {
+				state.Mode = rolling.ModeWeeklyReached
+			}
+		}
+	}
+	return true
 }
 
 // saveStateLocked writes the schedule atomically. Failures are logged and otherwise ignored.
